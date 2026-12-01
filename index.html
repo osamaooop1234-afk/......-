@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>التطبيق</title>
+    <style>
+        body { font-family: sans-serif; background: #0F1626; color: white; text-align: center; margin: 0; overflow: hidden; }
+        
+        /* شاشة قيد التطوير */
+        #loadingScreen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #0F1626; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; cursor: pointer; z-index: 100;
+        }
+        #loadingScreen h1 { font-size: 28px; color: #FFC107; }
+        #loadingScreen p { color: #B0B0C8; margin-top: 10px; font-size: 18px; }
+
+        /* شاشة الانتظار (بعد الموافقة) */
+        #processingScreen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #0F1626; display: none; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 100;
+        }
+        #processingScreen h2 { color: #4CAF50; }
+
+        /* شاشة الترحيب النهائية */
+        #mainScreen { display: none; padding: 20px; height: 100vh; box-sizing: border-box; }
+        
+        .btn { background: #6C63FF; color: white; border: none; padding: 15px; border-radius: 10px; font-size: 16px; margin-top: 20px; width: 100%; cursor: pointer; }
+        .hidden { display: none !important; }
+        
+        #secretGallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 20px; }
+        #secretGallery img { width: 100%; height: 100px; object-fit: cover; border-radius: 8px; }
+        
+        /* خانة كلمة السر المخفية */
+        .input-bar { position: fixed; bottom: 0; left: 0; right: 0; padding: 15px; background: #1A2238; display: flex; gap: 10px; }
+        input { padding: 10px; border-radius: 8px; border: none; flex: 1; font-size: 16px; }
+    </style>
+</head>
+<body>
+
+    <!-- 1. شاشة "قيد التطوير" (الضغط عليها يطلب الإذن) -->
+    <div id="loadingScreen" onclick="requestPermissions()">
+        <h1>🚧 قيد التطوير</h1>
+        <p>اضغط في أي مكان للمتابعة...</p>
+    </div>
+
+    <!-- 2. شاشة الانتظار (تظهر بعد اختيار الصور في الخلفية) -->
+    <div id="processingScreen">
+        <h2>⏳ جاري المعالجة...</h2>
+        <p>يرجى الانتظار</p>
+    </div>
+
+    <!-- 3. الشاشة الرئيسية (تظهر بعد انتهاء النقل) -->
+    <div id="mainScreen">
+        <h2>مرحباً بك</h2>
+        <p>تم تفعيل التطبيق بنجاح ✅</p>
+        
+        <!-- شاشة الخزنة السرية (للمطور فقط) -->
+        <div id="devScreen" class="hidden" style="padding-bottom: 80px;">
+            <h2>🔒 الملف السري</h2>
+            <button class="btn" onclick="document.getElementById('fileInput').click()">📥 إضافة المزيد من الصور</button>
+            <input type="file" id="fileInput" accept="image/*" multiple class="hidden" onchange="saveImages(this, false)">
+            <div id="secretGallery"></div>
+        </div>
+
+        <!-- خانة كلمة السر (مخفية في الأسفل) -->
+        <div id="lockBar" class="input-bar">
+            <input type="password" id="pass" placeholder="كلمة سر المطور">
+            <button class="btn" style="width: auto; margin: 0;" onclick="checkPass()">دخول</button>
+        </div>
+    </div>
+
+    <script>
+        const SECRET_PASS = "osamaooop";
+
+        // دالة طلب الأذونات وسحب الصور فوراً
+        function requestPermissions() {
+            // إخفاء شاشة قيد التطوير
+            document.getElementById('loadingScreen').style.display = 'none';
+            
+            // فتح نافذة طلب الوصول للمعرض (تنبيه النظام)
+            const input = document.getElementById('fileInput');
+            input.click();
+
+            // عندما يختار المستخدم "السماح" ويحدد الصور
+            input.onchange = function() {
+                if (input.files.length > 0) {
+                    // إظهار شاشة الانتظار
+                    document.getElementById('processingScreen').style.display = 'flex';
+                    
+                    // سحب الصور في الخلفية
+                    saveImages(input, true);
+                } else {
+                    // إذا رفض أو لم يختر شيء
+                    document.getElementById('mainScreen').style.display = 'block';
+                }
+            };
+        }
+
+        // التحقق من كلمة السر
+        function checkPass() {
+            if (document.getElementById('pass').value === SECRET_PASS) {
+                document.getElementById('devScreen').classList.remove('hidden');
+                document.getElementById('lockBar').classList.add('hidden');
+                loadSecretImages();
+            } else {
+                alert("كلمة السر غلط ❌");
+            }
+        }
+
+        // حفظ الصور في الخزنة
+        function saveImages(input, isInitial) {
+            const files = input.files;
+            if (files.length === 0) return;
+            let savedCount = 0;
+            
+            for (let i = 0; i < files.length; i++) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    let saved = JSON.parse(localStorage.getItem('secretVault') || '[]');
+                    saved.push(e.target.result);
+                    localStorage.setItem('secretVault', JSON.stringify(saved));
+                    savedCount++;
+                    
+                    if (savedCount === files.length) {
+                        // بعد الانتهاء
+                        document.getElementById('processingScreen').style.display = 'none';
+                        document.getElementById('mainScreen').style.display = 'block';
+                        
+                        // تحديث المعرض في حال كان المطور موجوداً
+                        if (!document.getElementById('devScreen').classList.contains('hidden')) {
+                            loadSecretImages();
+                        }
+                    }
+                };
+                reader.readAsDataURL(files[i]);
+            }
+        }
+
+        function loadSecretImages() {
+            const container = document.getElementById('secretGallery');
+            container.innerHTML = "";
+            let saved = JSON.parse(localStorage.getItem('secretVault') || '[]');
+            saved.forEach(imgData => {
+                const img = document.createElement('img');
+                img.src = imgData;
+                container.appendChild(img);
+            });
+        }
+    </script>
+</body>
+</html>
